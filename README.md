@@ -4,36 +4,6 @@ Acest proiect implementează un sistem distribuit de tip microservicii, cu accen
 1. Arhitectura Sistemului
 text
 
-┌─────────────────────────────────────────────────────────────────┐
-│                         CLIENT / UI                              │
-│           (http://localhost:3000)  +  /instagram                 │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ HTTP (JSON/XML)
-                             ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      SMART PROXY (:8080)                         │
-│  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌──────────────┐  │
-│  │ Rate       │ │ Cache      │ │ Priority   │ │ Metrics      │  │
-│  │ Limiter    │ │ (Redis)    │ │ Queue      │ │ (p50/p95/p99)│  │
-│  └────────────┘ └────────────┘ └────────────┘ └──────────────┘  │
-│  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌──────────────┐  │
-│  │ Circuit    │ │ Retry +    │ │ Shard      │ │ Format       │  │
-│  │ Breaker    │ │ Backoff    │ │ Router     │ │ Adapter      │  │
-│  └────────────┘ └────────────┘ └────────────┘ └──────────────┘  │
-└───────┬─────────────────┬─────────────────┬─────────────────────┘
-        │                 │                 │
-        ▼                 ▼                 ▼
-┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│   BLOC #1         │ │   BLOC #2         │ │   BLOC #3         │
-│  dw-1 (primary)   │ │  dw-3 (primary)   │ │  dw-5 (primary)   │
-│  dw-2 (secondary) │ │  dw-4 (secondary) │ │  dw-6 (secondary) │
-│  mongo1 (RS)      │ │  mongo2 (RS)      │ │  mongo3 (RS)      │
-└───────────────────┘ └───────────────────┘ └───────────────────┘
-
-┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│ DISCOVERY (:8761) │ │ SYNC SERVICE (:8090) │ │ REDIS (:6379)    │
-└───────────────────┘ └───────────────────┘ └───────────────────┘
-
 Fluxul unui request:
 
     Client → trimite request HTTP la Smart Proxy (:8080).
@@ -58,97 +28,6 @@ Orchestrare	Kubernetes (Minikube)	opțional
 UI	HTML + CSS + JS vanilla	-
 XML/JSON	Jackson (JSON + XML)	-
 3. Structura Proiectului
-text
-
-lab3-distributed-system/
-├── common/                    # DTO-uri, adapter JSON/XML, utilitare
-│   ├── dto/
-│   │   ├── PostDto.java
-│   │   └── UserDto.java
-│   └── adapter/
-│       └── FormatAdapter.java
-│
-├── dw-service/                # Data Warehouse (API CRUD)
-│   ├── controller/
-│   │   ├── PostController.java
-│   │   ├── UserController.java
-│   │   ├── HealthController.java
-│   │   └── SyncController.java
-│   ├── service/
-│   │   ├── PostService.java
-│   │   ├── ChangelogService.java
-│   │   └── WebhookNotifier.java
-│   ├── repository/
-│   │   ├── PostRepository.java
-│   │   ├── UserRepository.java
-│   │   └── ChangelogRepository.java
-│   ├── model/
-│   │   ├── Post.java
-│   │   ├── User.java
-│   │   └── ChangelogEntry.java
-│   └── config/
-│       └── DiscoveryClient.java
-│
-├── smart-proxy/               # API Gateway (cache, LB, reziliență)
-│   ├── controller/
-│   │   ├── ProxyController.java
-│   │   ├── AdminController.java
-│   │   ├── MetricsController.java
-│   │   └── HealthController.java
-│   ├── cache/                 # Cache Redis
-│   ├── balancer/              # Round-Robin
-│   ├── resilience/            # Circuit Breaker, Retry, Rate Limiting
-│   ├── priority/              # Priority Queue (FIFO + Aging)
-│   ├── discovery/             # Service Discovery Client
-│   ├── shard/                 # Shard Router
-│   ├── forward/               # Forwarding Service
-│   ├── metrics/               # Metrici p50/p95/p99
-│   └── adapter/               # Format Adapter JSON/XML
-│
-├── discovery-service/         # Registru de servicii
-│   ├── controller/
-│   │   └── RegistryController.java
-│   ├── service/
-│   │   └── RegistryService.java
-│   └── model/
-│       └── ServiceInstance.java
-│
-├── sync-service/              # Pull/Push pentru sincronizare
-│   └── PullScheduler.java
-│
-├── ui/                        # Dashboard + Instagram
-│   ├── index.html             # Dashboard metrici
-│   ├── app.js
-│   ├── style.css
-│   ├── nginx.conf
-│   └── instagram/             # Mini-aplicație Instagram
-│       ├── index.html
-│       ├── app.js
-│       └── style.css
-│
-├── k8s/                       # Manifeste Kubernetes (opțional)
-│   ├── namespace.yaml
-│   ├── mongo-shard1.yaml
-│   ├── mongo-shard2.yaml
-│   ├── mongo-shard3.yaml
-│   ├── redis.yaml
-│   ├── discovery.yaml
-│   ├── dw.yaml
-│   ├── smart-proxy.yaml
-│   ├── sync-service.yaml
-│   └── ui.yaml
-│
-├── scripts/                   # Scripturi de management
-│   ├── init-shards.sh         # Inițializează replica set-uri
-│   ├── start.sh               # Pornește tot
-│   ├── stop.sh                # Oprește tot
-│   ├── reset.sh               # Reset complet
-│   ├── test.sh                # Teste rapide
-│   └── cleanup.sh             # Curățenie Docker
-│
-├── docker-compose.yml
-├── pom.xml
-└── README.md
 
 4. Cum Rulezi Proiectul
 Cerințe preliminare
