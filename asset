@@ -1,0 +1,6 @@
+docker compose up -d redis mongo1 mongo2 mongo3
+
+docker compose ps
+
+mvn clean install -DskipTests
+

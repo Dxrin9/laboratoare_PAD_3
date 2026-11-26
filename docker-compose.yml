@@ -1,0 +1,245 @@
+services:
+  # ===== REDIS =====
+  redis:
+    image: redis:7-alpine
+    container_name: lab3-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ===== BLOC 1: MongoDB (Primary + Secondary) =====
+  mongo1-primary:
+    image: mongo:7
+    container_name: lab3-mongo1-primary
+    ports:
+      - "27017:27017"
+    command: ["--replSet", "rs1", "--bind_ip_all"]
+    volumes:
+      - mongo1_primary_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo1-secondary:
+    image: mongo:7
+    container_name: lab3-mongo1-secondary
+    ports:
+      - "27018:27017"
+    command: ["--replSet", "rs1", "--bind_ip_all"]
+    volumes:
+      - mongo1_secondary_data:/data/db
+
+  # ===== BLOC 2: MongoDB (Primary + Secondary) =====
+  mongo2-primary:
+    image: mongo:7
+    container_name: lab3-mongo2-primary
+    ports:
+      - "27019:27017"
+    command: ["--replSet", "rs2", "--bind_ip_all"]
+    volumes:
+      - mongo2_primary_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo2-secondary:
+    image: mongo:7
+    container_name: lab3-mongo2-secondary
+    ports:
+      - "27020:27017"
+    command: ["--replSet", "rs2", "--bind_ip_all"]
+    volumes:
+      - mongo2_secondary_data:/data/db
+
+  # ===== BLOC 3: MongoDB (Primary + Secondary) =====
+  mongo3-primary:
+    image: mongo:7
+    container_name: lab3-mongo3-primary
+    ports:
+      - "27021:27017"
+    command: ["--replSet", "rs3", "--bind_ip_all"]
+    volumes:
+      - mongo3_primary_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo3-secondary:
+    image: mongo:7
+    container_name: lab3-mongo3-secondary
+    ports:
+      - "27022:27017"
+    command: ["--replSet", "rs3", "--bind_ip_all"]
+    volumes:
+      - mongo3_secondary_data:/data/db
+
+  # ===== BLOC 1: DW-uri (Primary + Secondary) =====
+  dw-1:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-1
+    environment:
+      SERVER_PORT: 8081
+      INSTANCE_ID: dw-1
+      BLOC_ID: "1"
+      ROLE: "primary"
+      MONGO_URI: "mongodb://mongo1-primary:27017,mongo1-secondary:27017/lab3?replicaSet=rs1&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8081:8081"
+    depends_on:
+      discovery:
+        condition: service_started
+      mongo1-primary:
+        condition: service_healthy
+
+  dw-2:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-2
+    environment:
+      SERVER_PORT: 8082
+      INSTANCE_ID: dw-2
+      BLOC_ID: "1"
+      ROLE: "secondary"
+      MONGO_URI: "mongodb://mongo1-primary:27017,mongo1-secondary:27017/lab3?replicaSet=rs1&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8082:8082"
+    depends_on:
+      - dw-1
+
+  # ===== BLOC 2: DW-uri (Primary + Secondary) =====
+  dw-3:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-3
+    environment:
+      SERVER_PORT: 8083
+      INSTANCE_ID: dw-3
+      BLOC_ID: "2"
+      ROLE: "primary"
+      MONGO_URI: "mongodb://mongo2-primary:27017,mongo2-secondary:27017/lab3?replicaSet=rs2&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8083:8083"
+    depends_on:
+      - dw-2
+
+  dw-4:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-4
+    environment:
+      SERVER_PORT: 8084
+      INSTANCE_ID: dw-4
+      BLOC_ID: "2"
+      ROLE: "secondary"
+      MONGO_URI: "mongodb://mongo2-primary:27017,mongo2-secondary:27017/lab3?replicaSet=rs2&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8084:8084"
+    depends_on:
+      - dw-3
+
+  # ===== BLOC 3: DW-uri (Primary + Secondary) =====
+  dw-5:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-5
+    environment:
+      SERVER_PORT: 8085
+      INSTANCE_ID: dw-5
+      BLOC_ID: "3"
+      ROLE: "primary"
+      MONGO_URI: "mongodb://mongo3-primary:27017,mongo3-secondary:27017/lab3?replicaSet=rs3&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8085:8085"
+    depends_on:
+      - dw-4
+
+  dw-6:
+    build:
+      context: .
+      dockerfile: dw-service/Dockerfile
+    container_name: lab3-dw-6
+    environment:
+      SERVER_PORT: 8086
+      INSTANCE_ID: dw-6
+      BLOC_ID: "3"
+      ROLE: "secondary"
+      MONGO_URI: "mongodb://mongo3-primary:27017,mongo3-secondary:27017/lab3?replicaSet=rs3&readPreference=secondaryPreferred"
+      DISCOVERY_URL: "http://discovery:8761"
+    ports:
+      - "8086:8086"
+    depends_on:
+      - dw-5
+
+  # ===== DISCOVERY =====
+  discovery:
+    build:
+      context: .
+      dockerfile: discovery-service/Dockerfile
+    container_name: lab3-discovery
+    environment:
+      SERVER_PORT: 8761
+    ports:
+      - "8761:8761"
+
+  # ===== SMART PROXY =====
+  smart-proxy:
+    build:
+      context: .
+      dockerfile: smart-proxy/Dockerfile
+    container_name: lab3-proxy
+    environment:
+      SERVER_PORT: 8080
+      DISCOVERY_URL: "http://discovery:8761"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "8080:8080"
+    depends_on:
+      discovery:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  # ===== UI =====
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: lab3-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      - smart-proxy
+
+volumes:
+  redis_data:
+  mongo1_primary_data:
+  mongo1_secondary_data:
+  mongo2_primary_data:
+  mongo2_secondary_data:
+  mongo3_primary_data:
+  mongo3_secondary_data:

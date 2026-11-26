@@ -1,0 +1,24 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: dw-service
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017,localhost:27018,localhost:27019/lab3?replicaSet=rs0&readPreference=secondaryPreferred}
+      auto-index-creation: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.lab3.dw: DEBUG
+    org.springframework.data.mongodb: INFO

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dw
+  namespace: lab3
+spec:
+  replicas: 3                    # ← 3 replici = 3 DW-uri
+  selector:
+    matchLabels:
+      app: dw
+  template:
+    metadata:
+      labels:
+        app: dw
+    spec:
+      containers:
+        - name: dw
+          image: lab3-dw:latest
+          imagePullPolicy: Never   # ← folosește imaginea locală
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: K8S_SERVICE_NAME      # ← ADAUGĂ ASTA
+              value: "dw"
+            - name: MONGO_URI
+              value: "mongodb://mongo-shard1-primary:27017,mongo-shard1-secondary:27017/lab3?replicaSet=rs-shard1&readPreference=secondaryPreferred"
+            - name: DISCOVERY_URL
+              value: "http://discovery:8761"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "512Mi"
+              cpu: "1000m"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 15
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dw
+  namespace: lab3
+spec:
+  selector:
+    app: dw
+  ports:
+    - port: 8081
+      targetPort: 8081

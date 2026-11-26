@@ -1,0 +1,13 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: sync-service
+
+dw:
+  url: ${DW_URL:http://dw-1:8081}
+
+logging:
+  level:
+    com.lab3.sync: INFO

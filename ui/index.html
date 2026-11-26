@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab3 — Distributed System Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>🚀 Lab3 — Smart Proxy Dashboard</h1>
+        <div class="header-right">
+            <a href="/instagram" class="btn-primary" style="text-decoration: none; padding: 0.5rem 1rem; border-radius: 6px;">📱 Instagram</a>
+            <button onclick="refreshAll()">🔄 Refresh</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Secțiunea 1: Backend-uri -->
+        <section class="card full-width">
+            <h2>🖥️ Backend-uri (DW instances)</h2>
+            <table id="backends-table">
+                <thead>
+                    <tr>
+                        <th>Backend</th>
+                        <th>Health</th>
+                        <th>Circuit</th>
+                        <th>Failures</th>
+                        <th>Acțiuni</th>
+                    </tr>
+                </thead>
+                <tbody id="backends-body">
+                    <tr><td colspan="5" class="loading">Se încarcă...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Secțiunea 2: Metrici globale -->
+        <section class="card">
+            <h2>📊 Metrici latență (global)</h2>
+            <div class="metrics-grid">
+                <div class="metric">
+                    <div class="metric-label">p50</div>
+                    <div class="metric-value" id="p50">—</div>
+                    <div class="metric-unit">ms</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">p95</div>
+                    <div class="metric-value" id="p95">—</div>
+                    <div class="metric-unit">ms</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">p99</div>
+                    <div class="metric-value" id="p99">—</div>
+                    <div class="metric-unit">ms</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Total</div>
+                    <div class="metric-value" id="total-requests">—</div>
+                    <div class="metric-unit">req</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Error rate</div>
+                    <div class="metric-value" id="error-rate">—</div>
+                    <div class="metric-unit">%</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Secțiunea 3: Cache -->
+        <section class="card">
+            <h2>💾 Cache (Redis)</h2>
+            <div class="metrics-grid">
+                <div class="metric">
+                    <div class="metric-label">Hit ratio</div>
+                    <div class="metric-value" id="cache-hit-ratio">—</div>
+                    <div class="metric-unit">%</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Hits</div>
+                    <div class="metric-value" id="cache-hits">—</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Misses</div>
+                    <div class="metric-value" id="cache-misses">—</div>
+                </div>
+            </div>
+            <button onclick="flushCache()" class="btn-danger">🗑️ Flush Cache</button>
+        </section>
+
+        <!-- Secțiunea 4: Priority Queue -->
+        <section class="card">
+            <h2>📋 Priority Queue</h2>
+            <div class="metrics-grid">
+                <div class="metric">
+                    <div class="metric-label">HIGH</div>
+                    <div class="metric-value" id="queue-high">—</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">NORMAL</div>
+                    <div class="metric-value" id="queue-normal">—</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">LOW</div>
+                    <div class="metric-value" id="queue-low">—</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Enqueued</div>
+                    <div class="metric-value" id="queue-enqueued">—</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-label">Processed</div>
+                    <div class="metric-value" id="queue-processed">—</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Secțiunea 5: Grafic latență -->
+        <section class="card full-width">
+            <h2>📈 Latență în timp (p50 / p95 / p99)</h2>
+            <div style="height: 300px; position: relative;">
+                <canvas id="latency-chart"></canvas>
+            </div>
+        </section>
+
+        <!-- Secțiunea 6: Endpoints -->
+        <section class="card full-width">
+            <h2>🔌 Endpoints</h2>
+            <table id="endpoints-table">
+                <thead>
+                    <tr>
+                        <th>Endpoint</th>
+                        <th>Count</th>
+                        <th>p50</th>
+                        <th>p95</th>
+                        <th>p99</th>
+                        <th>Errors</th>
+                        <th>Status counts</th>
+                        <th>Backends</th>
+                    </tr>
+                </thead>
+                <tbody id="endpoints-body">
+                    <tr><td colspan="8" class="loading">Se încarcă...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Secțiunea 7: Demo controls -->
+        <section class="card full-width">
+            <h2>🎮 Demo Controls</h2>
+            <div class="controls">
+                <button onclick="generateTraffic(20)" class="btn-primary">▶️ Generate 20 requests</button>
+                <button onclick="generateTraffic(100)" class="btn-primary">▶️ Generate 100 requests</button>
+                <button onclick="slowBackend()" class="btn-warning">🐢 Slow backend (via env)</button>
+                <button onclick="killBackend()" class="btn-danger">💀 Kill backend</button>
+                <button onclick="restartBackend()" class="btn-success">♻️ Restart backend</button>
+                <button onclick="testXml()" class="btn-info">📄 Test XML</button>
+                <button onclick="resetMetrics()" class="btn-warning">🔄 Reset Metrics</button>
+            </div>
+            <div id="demo-log" class="demo-log"></div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

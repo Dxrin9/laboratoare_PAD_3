@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-shard2-primary
+  namespace: lab3
+spec:
+  selector:
+    app: mongo-shard2-primary
+  ports:
+    - port: 27017
+      targetPort: 27017
+  clusterIP: None
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo-shard2-primary
+  namespace: lab3
+spec:
+  serviceName: mongo-shard2-primary
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-shard2-primary
+  template:
+    metadata:
+      labels:
+        app: mongo-shard2-primary
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          args: ["--replSet", "rs-shard2", "--bind_ip_all"]
+          ports:
+            - containerPort: 27017
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-shard2-secondary
+  namespace: lab3
+spec:
+  selector:
+    app: mongo-shard2-secondary
+  ports:
+    - port: 27017
+      targetPort: 27017
+  clusterIP: None
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo-shard2-secondary
+  namespace: lab3
+spec:
+  serviceName: mongo-shard2-secondary
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-shard2-secondary
+  template:
+    metadata:
+      labels:
+        app: mongo-shard2-secondary
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          args: ["--replSet", "rs-shard2", "--bind_ip_all"]
+          ports:
+            - containerPort: 27017
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

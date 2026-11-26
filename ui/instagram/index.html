@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab3 — Mini Instagram</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top Bar -->
+    <header>
+        <div class="header-left">
+            <h1>📱 Mini Instagram</h1>
+        </div>
+        <div class="header-center">
+            <span>👤 User:</span>
+            <select id="user-select">
+                <option value="">-- Selectează --</option>
+            </select>
+            <button onclick="openAddUserModal()" class="btn-small">+ Adaugă User</button>
+        </div>
+        <div class="header-right">
+            <button onclick="openCreatePostModal()" class="btn-primary">📝 Creează Postare</button>
+            <a href="/" class="back-link">← Dashboard</a>
+        </div>
+    </header>
+
+    <!-- Feed -->
+    <main>
+        <div class="feed-header">
+            <h2>📰 Feed Global</h2>
+            <button onclick="refreshFeed()" class="btn-small">🔄 Refresh</button>
+        </div>
+        <div id="posts-container">
+            <p class="empty">Se încarcă...</p>
+        </div>
+    </main>
+
+    <!-- Modal: Creează Postare -->
+    <div id="create-post-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>📝 Postare nouă</h2>
+            <p class="hint">Format:</p>
+            <div class="format-selector">
+                <label><input type="radio" name="format" value="json" checked> JSON</label>
+                <label><input type="radio" name="format" value="xml"> XML</label>
+            </div>
+            <textarea id="post-content" rows="8"></textarea>
+            <div class="modal-actions">
+                <button onclick="closeCreatePostModal()">Anulează</button>
+                <button onclick="createPost()" class="btn-primary">Publică</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Adaugă User -->
+    <div id="add-user-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>👤 Utilizator nou</h2>
+            <input type="text" id="new-username" placeholder="Username (ex: alice)">
+            <input type="email" id="new-email" placeholder="Email (ex: alice@test.com)">
+            <div class="modal-actions">
+                <button onclick="closeAddUserModal()">Anulează</button>
+                <button onclick="createUser()" class="btn-primary">Creează</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
