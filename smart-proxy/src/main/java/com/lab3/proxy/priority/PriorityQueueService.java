@@ -23,47 +23,36 @@ public class PriorityQueueService {
     private final AtomicLong enqueuedCount = new AtomicLong(0);
     private final AtomicLong processedCount = new AtomicLong(0);
 
-    public void enqueue(PrioritizedRequest request) {
+    public synchronized void enqueue(PrioritizedRequest request) {
         switch (request.getPriority()) {
             case HIGH -> highQueue.offer(request);
             case NORMAL -> normalQueue.offer(request);
             case LOW -> lowQueue.offer(request);
         }
         enqueuedCount.incrementAndGet();
+        notify();
         log.debug("Enqueued {} [{}] {} {}", request.getId(), request.getPriority(),
                 request.getMethod(), request.getPath());
     }
 
     /**
-     * Ia următorul request: HIGH → NORMAL → LOW → blochează pe HIGH.
-     * NU mai face aging aici.
+     * Așteaptă cât timp toate cozile sunt goale, apoi alege HIGH → NORMAL → LOW.
      */
-    public PrioritizedRequest dequeue() throws InterruptedException {
-        log.debug("dequeue: high={}, normal={}, low={}", 
+    public synchronized PrioritizedRequest dequeue() throws InterruptedException {
+        while (highQueue.isEmpty() && normalQueue.isEmpty() && lowQueue.isEmpty()) {
+            wait();
+        }
+
+        log.debug("dequeue: high={}, normal={}, low={}",
                 highQueue.size(), normalQueue.size(), lowQueue.size());
-        // Întâi verifică HIGH
         PrioritizedRequest req = highQueue.poll();
-        if (req != null) {
-            processedCount.incrementAndGet();
-            return req;
+        if (req == null) {
+            req = normalQueue.poll();
+        }
+        if (req == null) {
+            req = lowQueue.remove();
         }
 
-        // Apoi NORMAL
-        req = normalQueue.poll();
-        if (req != null) {
-            processedCount.incrementAndGet();
-            return req;
-        }
-
-        // Apoi LOW
-        req = lowQueue.poll();
-        if (req != null) {
-            processedCount.incrementAndGet();
-            return req;
-        }
-
-        // Nimic → blochează pe HIGH (aging-ul mută request-uri în HIGH periodic)
-        req = highQueue.take();
         processedCount.incrementAndGet();
         return req;
     }

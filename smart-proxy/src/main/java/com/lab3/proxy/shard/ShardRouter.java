@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ShardRouter {
 
-    private static final int SHARD_COUNT = 3;
+    public static final int SHARD_COUNT = 3;
 
     public int getShardIndex(String userId) {
         if (userId == null || userId.isEmpty()) {
@@ -20,8 +20,8 @@ public class ShardRouter {
         if (userId == null || userId.isEmpty()) {
             return null;  // fallback: broadcast
         }
-        int bloc = Math.abs(userId.hashCode()) % 3;
-        return "bloc-" + (bloc + 1);  // bloc-1, bloc-2, bloc-3
+        int bloc = Math.abs(userId.hashCode() % SHARD_COUNT);
+        return Integer.toString(bloc + 1);
     }
 
     public String extractUserId(String body, String queryString) {

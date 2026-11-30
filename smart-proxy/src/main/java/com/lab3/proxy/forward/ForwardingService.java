@@ -4,9 +4,11 @@ import com.lab3.proxy.balancer.LoadBalancer;
 import com.lab3.proxy.balancer.RoundRobinBalancer;
 import com.lab3.proxy.discovery.DwInstance;
 import com.lab3.proxy.resilience.*;
+import com.lab3.proxy.shard.ShardRouter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 @Slf4j
 @Service
@@ -50,6 +53,10 @@ public class ForwardingService {
             return forwardToBackends(method, path, body, headers, candidate, maxAttempts);
         }
 
+        if ("GET".equalsIgnoreCase(method) && path.matches("/api/posts/[^/]+")) {
+            return findPostAcrossBlocs(path, body, headers, instances, maxAttempts);
+        }
+
         // Broadcast pentru GET fără userId (feed global)
         if ("GET".equalsIgnoreCase(method) && !instances.isEmpty()) {
             return broadcastToAllBlocs(method, path, body, headers, instances);
@@ -57,6 +64,35 @@ public class ForwardingService {
 
         // Fallback: forward normal
         return forwardToBackends(method, path, body, headers, instances, maxAttempts);
+    }
+
+    private ResponseEntity<byte[]> findPostAcrossBlocs(String path, byte[] body, HttpHeaders headers,
+                                                       List<DwInstance> instances, int maxAttempts) {
+        List<CompletableFuture<ResponseEntity<byte[]>>> lookups = IntStream.rangeClosed(1, ShardRouter.SHARD_COUNT)
+                .mapToObj(Integer::toString)
+                .map(blocId -> CompletableFuture.supplyAsync(() -> {
+                    List<DwInstance> candidates = instances.stream()
+                            .filter(instance -> blocId.equals(instance.getBlocId()))
+                            .toList();
+                    return forwardToBackends("GET", path, body, headers, candidates, maxAttempts);
+                }).completeOnTimeout(null, 8, TimeUnit.SECONDS))
+                .toList();
+
+        int notFound = 0;
+        for (var lookup : lookups) {
+            ResponseEntity<byte[]> response = lookup.join();
+            if (response == null) continue;
+            if (response.getStatusCode().value() == 200 && response.hasBody()) {
+                return response;
+            }
+            if (response.getStatusCode().value() == 404) {
+                notFound++;
+            }
+        }
+
+        return notFound == ShardRouter.SHARD_COUNT
+                ? ResponseEntity.notFound().build()
+                : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
     }
 
     /**
